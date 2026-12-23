@@ -3,27 +3,51 @@ import torch
 from torch import nn
 
 
+# class VoltageWindowCNN(nn.Module):
+#     """1D CNN over a charging-voltage window shaped ``[batch, 1, 32]``."""
+#
+#     def __init__(self, out_dim=32):
+#         super().__init__()
+#         self.net = nn.Sequential(
+#             nn.Conv1d(1, 32, kernel_size=5, padding=2),
+#             nn.BatchNorm1d(32),
+#             nn.GELU(),
+#             nn.Conv1d(32, 64, kernel_size=3, padding=1),
+#             nn.BatchNorm1d(64),
+#             nn.GELU(),
+#             nn.AdaptiveAvgPool1d(1),
+#             nn.Flatten(),
+#         )
+#         self.project = nn.Sequential(nn.Linear(64, out_dim), nn.GELU())
+#
+#     def forward(self, voltage):
+#         return self.project(self.net(voltage))
+
 class VoltageWindowCNN(nn.Module):
-    """1D CNN over a charging-voltage window shaped ``[batch, 1, 32]``."""
-
-    def __init__(self, out_dim=32):
+    def __init__(self, out_dim=32, hidden_size=40):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Conv1d(1, 32, kernel_size=5, padding=2),
-            nn.BatchNorm1d(32),
-            nn.GELU(),
-            nn.Conv1d(32, 64, kernel_size=3, padding=1),
-            nn.BatchNorm1d(64),
-            nn.GELU(),
-            nn.AdaptiveAvgPool1d(1),
-            nn.Flatten(),
-        )
-        self.project = nn.Sequential(nn.Linear(64, out_dim), nn.GELU())
+        self.input_norm = nn.BatchNorm1d(3)
+        self.lstm = nn.LSTM(3, hidden_size, batch_first=True)
+        self.project = nn.Sequential(nn.Linear(hidden_size, out_dim), nn.GELU())
+        self._init_forget_bias()
 
-    def forward(self, voltage):
-        return self.project(self.net(voltage))
+    def _init_forget_bias(self):
+        h = self.lstm.hidden_size
+        for name, p in self.lstm.named_parameters():
+            if 'bias' in name:
+                nn.init.zeros_(p)
+                # PyTorch 閘門順序為 input, forget, cell, output
+                # bias_ih 與 bias_hh 會相加，各設 0.5，合計為 1
+                p.data[h:2 * h].fill_(0.5)
 
-
+    def forward(self, voltage):                      # [B, 1, 32]
+        level = voltage                              # 電壓高低
+        shape = voltage - voltage.mean(dim=2, keepdim=True)   # 窗內形狀
+        slope = torch.diff(voltage, dim=2, prepend=voltage[:, :, :1])  # 變化率
+        x = torch.cat([level, shape, slope], dim=1)  # [B, 3, 32]
+        x = self.input_norm(x).transpose(1, 2)       # [B, 32, 3]
+        out, _ = self.lstm(x)                        # [B, 32, hidden]
+        return self.project(out.mean(dim=1))         # 平均所有時間步
 class StatsSequenceCNN(nn.Module):
     """1D CNN over selected statistical features shaped ``[batch, 1, K]``."""
 
