@@ -208,8 +208,8 @@ def main():
     parser.add_argument('--feature-pkl', default='CALCE_voltage_band_wavelet_features_start300.pkl')
     parser.add_argument('--window-len', type=int, default=32)
     parser.add_argument('--stride', type=int, default=3)
-    parser.add_argument('--optimizer', default='MPA', help='Feature selector for comparisons 2 and 3.')
-    parser.add_argument('--runs', type=int, default=3)
+    parser.add_argument('--optimizer', default='HHO', help='Feature selector for comparisons 2 and 3.')
+    parser.add_argument('--runs', type=int, default=5)
     parser.add_argument('--population', type=int, default=10)
     parser.add_argument('--iterations', type=int, default=30)
     parser.add_argument('--epochs', type=int, default=40)
@@ -228,7 +228,7 @@ def main():
     out_dir = resolve(args.output_dir)
     os.makedirs(out_dir, exist_ok=True)
     data = build_dataset(
-        resolve(args.voltage_npy),
+
         resolve(args.feature_pkl),
         window_len=args.window_len,
         stride=args.stride,

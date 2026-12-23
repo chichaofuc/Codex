@@ -63,11 +63,11 @@ class DualCNNSoHNet(nn.Module):
             self.stats_cnn = StatsSequenceCNN(out_dim=32)
 
         if mode == 'voltage_only':
-            head_in = 32 + 2
+            head_in = 32
         elif mode == 'stats_only':
             head_in = 32
         else:
-            head_in = 32 + 2 + 32
+            head_in = 32 + 32
         self.head = nn.Sequential(
             nn.Linear(head_in, 64),
             nn.GELU(),
