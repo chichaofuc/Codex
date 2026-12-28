@@ -15,7 +15,7 @@ import pandas as pd
 import warnings
 
 VOLTAGE_BANDS = ((3.8, 3.9), (3.9, 4.1))
-WINDOW_LEN = 32
+WINDOW_LEN = 64
 STRIDE = 3
 
 META_COLUMNS = ['BatteryName', 'Cycle', 'Capacity_Ah', 'SoH', 'target']
@@ -26,7 +26,7 @@ TRAIN_BATTERIES = ('CS2_35', 'CS2_36')
 VAL_BATTERY = 'CS2_37'
 TEST_BATTERY = 'CS2_38'
 
-SEQ_LEN = 128
+SEQ_LEN = 32
 
 def resample_segment(voltage, low=3.8, high=4.1, length=SEQ_LEN):
     seg = voltage[(voltage >= low) & (voltage <= high)]

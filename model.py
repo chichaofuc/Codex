@@ -110,13 +110,10 @@ class DualCNNSoHNet(nn.Module):
             self.stats_cnn = StatsSequenceCNN(out_dim=32)
 
         if mode == 'voltage_only':
-            head_in = 32 + 2
+            head_in = 32
         elif mode == 'stats_only':
             head_in = 32
         else:
-
-            head_in = 32 + 2 + 32
-
             self.gate = nn.Linear(64, 32)
             head_in = 32
 
@@ -131,14 +128,15 @@ class DualCNNSoHNet(nn.Module):
 
     def extract_features(self, voltage, band, stats):
         if self.mode == 'voltage_only':
-            return torch.cat([self.voltage_cnn(voltage), band], dim=1)
+            return self.voltage_cnn(voltage)
         elif self.mode == 'stats_only':
             return self.stats_cnn(stats)
+        # else:
+        #     v = self.voltage_cnn(voltage)
+        #     s = self.stats_cnn(stats)
+        #     g = torch.sigmoid(self.gate(torch.cat([v, s], dim=1)))
+        #     return g * v + (1 - g) * s
         else:
-            v = self.voltage_cnn(voltage)
-            s = self.stats_cnn(stats)
-            g = torch.sigmoid(self.gate(torch.cat([v, s], dim=1)))
-            return g * v + (1 - g) * s
-
+            features = torch.cat([self.voltage_cnn(voltage), band, self.stats_cnn(stats)], dim=1)
     def forward(self, voltage, band, stats):
         return self.head(self.extract_features(voltage, band, stats))
