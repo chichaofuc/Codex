@@ -1,0 +1,8 @@
+,val_cycle_rmse_pct,val_cycle_rmse_pct,test_cycle_rmse_pct,test_cycle_rmse_pct,test_cycle_mae_pp,test_cycle_mae_pp,test_cycle_r2,test_cycle_r2,selected_features,selected_features,total_seconds,total_seconds
+,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std
+method,,,,,,,,,,,,
+Voltage32_Bands_CNN,3.606,0.476,4.529,0.412,2.862,0.449,0.901,0.018,0.0,0.0,9.848,2.513
+Stats57_CNN,3.287,0.318,4.134,0.097,2.109,0.124,0.918,0.004,57.0,0.0,1.756,0.221
+Combined_DualCNN,2.56,0.133,3.645,0.06,1.426,0.075,0.936,0.002,57.0,0.0,20.896,4.733
+HHO+Stats57_CNN,2.553,0.345,3.715,0.189,1.53,0.266,0.934,0.007,10.8,2.49,2.0,0.251
+HHO+Combined_DualCNN,2.227,0.172,3.558,0.059,1.225,0.123,0.939,0.002,10.8,2.49,18.934,6.605

@@ -1,0 +1,13 @@
+,val_cycle_rmse_pct,val_cycle_rmse_pct,test_cycle_rmse_pct,test_cycle_rmse_pct,test_cycle_mae_pp,test_cycle_mae_pp,test_cycle_r2,test_cycle_r2,selected_features,selected_features,total_seconds,total_seconds
+,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std
+method,,,,,,,,,,,,
+Voltage32_Bands_CNN_FFN,3.528,0.501,4.417,0.405,2.751,0.503,0.906,0.017,0.0,0.0,13.454,3.17
+Voltage32_Bands_CNN_CatBoost,2.916,0.227,4.082,0.131,2.166,0.195,0.92,0.005,0.0,0.0,19.242,4.885
+Stats57_CNN_FFN,3.287,0.318,4.134,0.097,2.109,0.124,0.918,0.004,57.0,0.0,2.092,0.374
+Stats57_CNN_CatBoost,2.716,0.139,3.715,0.037,1.523,0.033,0.934,0.001,57.0,0.0,2.922,0.335
+Combined_DualCNN_FFN,2.452,0.173,3.619,0.036,1.368,0.087,0.937,0.001,57.0,0.0,26.856,4.507
+Combined_DualCNN_CatBoost,2.688,0.085,3.799,0.038,1.547,0.049,0.931,0.001,57.0,0.0,27.998,4.611
+HHO+Stats57_CNN_FFN,2.553,0.345,3.715,0.189,1.53,0.266,0.934,0.007,10.8,2.49,2.36,0.569
+HHO+Stats57_CNN_CatBoost,2.423,0.287,3.631,0.096,1.498,0.195,0.937,0.003,10.8,2.49,3.078,0.659
+HHO+Combined_DualCNN_FFN,2.411,0.308,3.667,0.122,1.422,0.155,0.936,0.004,10.8,2.49,13.968,3.692
+HHO+Combined_DualCNN_CatBoost,2.43,0.282,3.672,0.143,1.468,0.205,0.935,0.005,10.8,2.49,16.274,4.284
