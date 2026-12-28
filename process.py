@@ -12,7 +12,7 @@ import os
 
 import numpy as np
 import pandas as pd
-
+import warnings
 
 VOLTAGE_BANDS = ((3.8, 3.9), (3.9, 4.1))
 WINDOW_LEN = 32
@@ -26,7 +26,15 @@ TRAIN_BATTERIES = ('CS2_35', 'CS2_36')
 VAL_BATTERY = 'CS2_37'
 TEST_BATTERY = 'CS2_38'
 
+SEQ_LEN = 128
 
+def resample_segment(voltage, low=3.8, high=4.1, length=SEQ_LEN):
+    seg = voltage[(voltage >= low) & (voltage <= high)]
+    if len(seg) < 2:
+        return None
+    old_x = np.linspace(0, 1, len(seg))
+    new_x = np.linspace(0, 1, length)
+    return np.interp(new_x, old_x, seg).astype(np.float32)
 def _first_crossing(x, y, level):
     """Interpolate the first upward crossing; use the first sample if already above."""
     x = np.asarray(x, dtype=float)
@@ -193,6 +201,13 @@ def read_calce(batteries, data_dir, rated_capacity=1.1, start_point=300):
                 cycle = df[df['Cycle_Index'] == cycle_id]
                 cc = cycle[cycle['Step_Index'] == 2]
                 cv = cycle[cycle['Step_Index'] == 4]
+                n_points = cc['Voltage(V)'].between(3.8, 4.1).sum()  # 包含兩端
+                if n_points < 10:
+                    warnings.warn(
+                        f'{os.path.basename(path)} cycle {cycle_id}: '
+                        f'3.8–4.1 V 只有 {n_points} 點',
+                        UserWarning,
+                    )
                 discharge = cycle[cycle['Step_Index'] == 7]
                 if len(cc) < 3 or len(discharge) < 2:
                     continue
@@ -218,6 +233,7 @@ def read_calce(batteries, data_dir, rated_capacity=1.1, start_point=300):
                     'target': capacity_ah / rated_capacity,
                     'CVCT_s': float(cv['Test_Time(s)'].max() - cv['Test_Time(s)'].min()) if len(cv) else np.nan,
                     'Resistance_Ohm': float(cycle['Internal_Resistance(Ohm)'].mean()),
+                    'CC_Voltage':cc['Voltage(V)']
                 }
                 row.update(features)
                 rows.append(row)
@@ -277,7 +293,7 @@ def extract_band_windows(segment, window_len=WINDOW_LEN, stride=STRIDE):
     return windows
 
 
-def build_dataset(npy_path, feature_pkl, window_len=WINDOW_LEN, stride=STRIDE):
+def build_dataset(feature_pkl, window_len=WINDOW_LEN, stride=STRIDE):
     """Align charge-curve windows with the 57 per-cycle statistical features.
 
     ``.npy`` rows are ``(battery, cycle, _, _, voltage, _)``. Windows are kept
@@ -295,7 +311,12 @@ def build_dataset(npy_path, feature_pkl, window_len=WINDOW_LEN, stride=STRIDE):
             float(row['target']),
         )
 
-    raw = np.load(npy_path, allow_pickle=True)
+    raw = [
+        (battery, cycle, None, None, voltage, None)
+        for battery, cycle, voltage in zip(
+            source['BatteryName'], source['Cycle'], source['CC_Voltage']
+        )
+    ]
     meta_rows, windows, band_ids, stats_rows = [], [], [], []
     cycle_rows = []
     seen_cycles = set()
@@ -308,28 +329,37 @@ def build_dataset(npy_path, feature_pkl, window_len=WINDOW_LEN, stride=STRIDE):
         voltage = np.asarray(rec[4], dtype=np.float32).reshape(-1)
         voltage = voltage[np.isfinite(voltage)]
 
-        cycle_has_window = False
-        for band_idx, (low, high) in enumerate(VOLTAGE_BANDS):
-            seg = voltage[(voltage >= low) & (voltage <= high)]
-            for w_idx, window in enumerate(extract_band_windows(seg, window_len, stride)):
-                windows.append(window)
-                band_ids.append(band_idx)
-                stats_rows.append(stat_vec)
-                meta_rows.append((battery, cycle, band_idx, w_idx, soh, target))
-                cycle_has_window = True
-        if cycle_has_window and key not in seen_cycles:
-            seen_cycles.add(key)
-            cycle_rows.append((battery, cycle, soh, target, stat_vec))
+        # cycle_has_window = False
+        # for band_idx, (low, high) in enumerate(VOLTAGE_BANDS):
+        #     seg = voltage[(voltage >= low) & (voltage <= high)]
+        #     for w_idx, window in enumerate(extract_band_windows(seg, window_len, stride)):
+        #         windows.append(window)
+        #         band_ids.append(band_idx)
+        #         stats_rows.append(stat_vec)
+        #         meta_rows.append((battery, cycle, band_idx, w_idx, soh, target))
+        #         cycle_has_window = True
+        # if cycle_has_window and key not in seen_cycles:
+        #     seen_cycles.add(key)
+        #     cycle_rows.append((battery, cycle, soh, target, stat_vec))
+        seg = voltage[(voltage >= 3.8) & (voltage <= 4.1)]
+        if len(seg) < 30 or key in seen_cycles:
+            continue
+        seen_cycles.add(key)
 
-    if not meta_rows:
-        raise RuntimeError(f'No windows were built from {npy_path} and {feature_pkl}.')
+        for w_idx, window in enumerate(extract_band_windows(seg, window_len, stride)):
+            windows.append(window)  # 一次放一個 32 點視窗
+            stats_rows.append(stat_vec)
+            meta_rows.append((battery, cycle, 0, w_idx, soh, target))
+
+        cycle_rows.append((battery, cycle, soh, target, stat_vec))  # 每個 cycle 一次
+
 
     meta = pd.DataFrame(
         meta_rows,
         columns=['BatteryName', 'Cycle', 'BandIdx', 'WindowIdx', 'SoH', 'target'],
     )
     voltage = np.asarray(windows, dtype=np.float32)
-    band = np.eye(len(VOLTAGE_BANDS), dtype=np.float32)[np.asarray(band_ids, dtype=np.int64)]
+    band = np.zeros((len(windows), 0), dtype=np.float32)
     window_stats = np.asarray(stats_rows, dtype=np.float32)
     cycles = pd.DataFrame(
         [(r[0], r[1], r[2], r[3]) for r in cycle_rows],
@@ -359,7 +389,7 @@ def _resolve(base, path):
 def main():
     """Rebuild the cycle-level feature pickle from CALCE Excel workbooks."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--data_dir', default=os.path.join('..', 'data', 'CALCE'))
+    parser.add_argument('--data_dir', default=os.path.join( 'data'))
     parser.add_argument('--batteries', nargs='+', default=['CS2_35', 'CS2_36', 'CS2_37', 'CS2_38'])
     parser.add_argument('--rated_capacity', type=float, default=1.1)
     parser.add_argument('--start_point', type=int, default=300)
