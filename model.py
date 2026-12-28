@@ -114,12 +114,12 @@ class DualCNNSoHNet(nn.Module):
         elif mode == 'stats_only':
             head_in = 32
         else:
-<<<<<<< Updated upstream
+
             head_in = 32 + 2 + 32
-=======
+
             self.gate = nn.Linear(64, 32)
             head_in = 32
->>>>>>> Stashed changes
+
         self.head = nn.Sequential(
             nn.Linear(head_in, 64),
             nn.GELU(),
