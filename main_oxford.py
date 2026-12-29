@@ -387,9 +387,10 @@ def main():
         pd.DataFrame(records).to_csv(partial_path, index=False)
 
         # ---------------------------------------------------------------------
-        for opt_name in ( args.optimizer):
+        for opt_name in ( args.optimizer,):
             opt_started = time.perf_counter()
             if opt_name is None:
+
                 selected = np.arange(n_stats)
                 opt_seconds = 0.0
                 opt_label = 'None'
@@ -421,7 +422,7 @@ def main():
                 opt_seconds + stats_ffn_sec,
             )
             records.append(rec_s)
-
+            '''
             stats_cb_started = time.perf_counter()
             sf_tr = extract_stats_features(model_s, s_tr_sel, device)
             sf_va = extract_stats_features(model_s, s_va_sel, device)
@@ -435,7 +436,7 @@ def main():
                 opt_seconds + stats_ffn_sec + (time.perf_counter() - stats_cb_started),
             )
             records.append(rec_scb)
-
+            '''
             dual_started = time.perf_counter()
             ws_tr_sel = ws_tr[:, selected][:, None, :]
             ws_va_sel = ws_va[:, selected][:, None, :]
@@ -481,6 +482,13 @@ def main():
                 flush=True,
             )
             '''
+            print(
+                f'  opt={opt_label:4s} sel={len(selected):2d}/{n_stats} | '
+                f'StatsFFN={rec_s["test_cycle_rmse_pct"]:.2f}%  | '
+                f'DualFFN={rec_d["test_cycle_rmse_pct"]:.2f}% ',
+                flush=True,
+            )
+
             pd.DataFrame(records).to_csv(partial_path, index=False)
 
     detail = pd.DataFrame(records)
