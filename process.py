@@ -58,13 +58,19 @@ def _stats(values, prefix):
     x = np.asarray(values, dtype=float)
     x = x[np.isfinite(x)]
     keys = ('mean', 'std', 'min', 'q25', 'median', 'q75', 'max',
-            'range', 'rms', 'slope', 'skew', 'kurtosis')
+            'range', 'rms', 'slope', 'skew', 'kurtosis', 'entropy')
     result = {f'{prefix}_{key}': np.nan for key in keys}
     if not len(x):
         return result
     mean = float(np.mean(x))
     std = float(np.std(x))
     centered = x - mean
+    entropy = 0.0
+    bins = 16
+    if np.ptp(x) > 0:
+        counts, _ = np.histogram(x, bins=bins)
+        p = counts[counts > 0] / counts.sum()
+        entropy = float(-np.sum(p * np.log(p)) / np.log(bins))
     result.update({
         f'{prefix}_mean': mean,
         f'{prefix}_std': std,
@@ -78,6 +84,7 @@ def _stats(values, prefix):
         f'{prefix}_slope': float(np.polyfit(np.arange(len(x)), x, 1)[0]) if len(x) > 1 else 0.0,
         f'{prefix}_skew': float(np.mean(centered ** 3) / (std ** 3 + 1e-12)),
         f'{prefix}_kurtosis': float(np.mean(centered ** 4) / (std ** 4 + 1e-12) - 3.0),
+        f'{prefix}_entropy': entropy,
     })
     return result
 
@@ -195,9 +202,18 @@ def read_calce(batteries, data_dir, rated_capacity=1.1, start_point=300):
             ordered.append((date, path))
         ordered.sort(key=lambda item: item[0])
         cycle_counter = 0
-        for _, path in ordered:
+        for file_idx, (_, path) in enumerate(ordered):
             df = pd.read_excel(path, sheet_name=1)
-            for cycle_id in sorted(df['Cycle_Index'].dropna().unique()):
+            cycle_ids = sorted(df['Cycle_Index'].dropna().unique())
+            # if file_idx > 0 and cycle_ids:
+            #     skipped = cycle_ids[0]
+            #     cycle_ids = cycle_ids[1:]
+            #     print(
+            #         f'Skipping first cycle after file switch: {battery} '
+            #         f'{os.path.basename(path)} cycle_id={skipped}',
+            #         flush=True,
+            #     )
+            for cycle_id in cycle_ids:
                 cycle = df[df['Cycle_Index'] == cycle_id]
                 cc = cycle[cycle['Step_Index'] == 2]
                 cv = cycle[cycle['Step_Index'] == 4]
@@ -270,8 +286,8 @@ def stat_feature_table(source):
         source[BOUNDARY_FLAGS].fillna(0).astype(float).max(axis=1).to_numpy()
     )
     stat_columns.append('starts_above_any_band_lower_bound')
-    if len(stat_columns) != 57:
-        raise ValueError(f'Expected 57 statistical features; found {len(stat_columns)}.')
+    if len(stat_columns) != 61:
+        raise ValueError(f'Expected 61 statistical features; found {len(stat_columns)}.')
     return frame, stat_columns
 
 

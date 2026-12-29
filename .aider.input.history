@@ -1,0 +1,14 @@
+
+# 2026-12-28 16:14:06.429940
++Y
+
+# 2026-12-28 16:17:51.663990
++/add model.py
++只修改 VoltageWindowCNN，改成 CNN-LSTM：兩層 Conv1d 後接 LSTM，對時間步取平均。
++保留類別名稱和輸入輸出形狀，DualCNNSoHNet 不要改。
+
+# 2026-12-28 16:18:02.233109
++N
+
+# 2026-12-28 16:18:48.818879
++只修改 model.py 的 VoltageWindowCNN，改成 CNN-LSTM：兩層 Conv1d 後接 LSTM，對時間步取平均。保留類別名稱和輸入輸出形狀，DualCNNSoHNet 不要改。
