@@ -185,6 +185,7 @@ def train_catboost_head(f_tr, y_tr, f_va, y_va, f_te, seed, val_agg=None):
         loss_function='RMSE',
         random_seed=seed,
         early_stopping_rounds=50,
+        allow_writing_files=False,
         verbose=False,
     )
     cb.fit(f_tr, y_tr, eval_set=(f_va, y_va), use_best_model=True)
@@ -261,7 +262,7 @@ def main():
     parser.add_argument('--window-len', type=int, default=WINDOW_LEN)
     parser.add_argument('--stride', type=int, default=STRIDE)
     parser.add_argument('--optimizer', default='HHO', help='Feature selector for comparisons 2 and 3.')
-    parser.add_argument('--runs', type=int, default=3)
+    parser.add_argument('--runs', type=int, default=5)
     parser.add_argument('--population', type=int, default=10)
     parser.add_argument('--iterations', type=int, default=30)
     parser.add_argument('--epochs', type=int, default=40)
@@ -361,7 +362,8 @@ def main():
             f'MAE={rec["test_cycle_mae_pp"]:.2f}pp R2={rec["test_cycle_r2"]:.4f}',
             flush=True,
         )
-
+#---------------------------------------------------------------------
+        '''
         cb_started = time.perf_counter()
         f_tr = extract_window_features(model_w, v_tr, b_tr, dummy_s_tr, device)
         f_va = extract_window_features(model_w, v_va, b_va, dummy_s_va, device)
@@ -381,9 +383,11 @@ def main():
             f'MAE={rec_cb["test_cycle_mae_pp"]:.2f}pp R2={rec_cb["test_cycle_r2"]:.4f}',
             flush=True,
         )
+        '''
         pd.DataFrame(records).to_csv(partial_path, index=False)
 
-        for opt_name in (None, args.optimizer):
+        # ---------------------------------------------------------------------
+        for opt_name in ( args.optimizer):
             opt_started = time.perf_counter()
             if opt_name is None:
                 selected = np.arange(n_stats)
@@ -451,7 +455,7 @@ def main():
                 best_d, opt_seconds, opt_seconds + dual_ffn_sec,
             )
             records.append(rec_d)
-
+            '''
             dual_cb_started = time.perf_counter()
             df_tr = extract_window_features(model_d, v_tr, b_tr, ws_tr_sel, device)
             df_va = extract_window_features(model_d, v_va, b_va, ws_va_sel, device)
@@ -476,6 +480,7 @@ def main():
                 f'DualFFN={rec_d["test_cycle_rmse_pct"]:.2f}% DualCB={rec_dcb["test_cycle_rmse_pct"]:.2f}%',
                 flush=True,
             )
+            '''
             pd.DataFrame(records).to_csv(partial_path, index=False)
 
     detail = pd.DataFrame(records)
