@@ -29,7 +29,7 @@ from process_oxford import (
     battery_masks,
     build_dataset,
 )
-
+cat_bool=True
 
 def set_seed(seed):
     torch.manual_seed(seed)
@@ -261,7 +261,7 @@ def main():
     parser.add_argument('--feature-pkl', default='Oxford_voltage_band_wavelet_features.pkl')
     parser.add_argument('--window-len', type=int, default=WINDOW_LEN)
     parser.add_argument('--stride', type=int, default=STRIDE)
-    parser.add_argument('--optimizer', default='HHO', help='Feature selector for comparisons 2 and 3.')
+    parser.add_argument('--optimizer', default='SMA', help='Feature selector for comparisons 2 and 3.')
     parser.add_argument('--runs', type=int, default=5)
     parser.add_argument('--population', type=int, default=10)
     parser.add_argument('--iterations', type=int, default=30)
@@ -363,31 +363,31 @@ def main():
             flush=True,
         )
 #---------------------------------------------------------------------
-        '''
-        cb_started = time.perf_counter()
-        f_tr = extract_window_features(model_w, v_tr, b_tr, dummy_s_tr, device)
-        f_va = extract_window_features(model_w, v_va, b_va, dummy_s_va, device)
-        f_te = extract_window_features(model_w, v_te, b_te, dummy_s_te, device)
-        pred_cb, val_cb, best_cb = train_catboost_head(
-            f_tr, yw_tr, f_va, yw_va, f_te, seed, val_agg,
-        )
-        agg_cb = cycle_aggregate(meta_te, pred_cb)
-        rec_cb = _record(
-            'Voltage_CNN_CatBoost', 'voltage_only', 'None', run, seed,
-            [], [], val_cb, agg_cb['target'].to_numpy(), agg_cb['Predicted_SoH'].to_numpy(),
-            best_cb, 0.0, ffn_seconds + (time.perf_counter() - cb_started),
-        )
-        records.append(rec_cb)
-        print(
-            f'  CNN + CatBoost: RMSE={rec_cb["test_cycle_rmse_pct"]:.2f}% '
-            f'MAE={rec_cb["test_cycle_mae_pp"]:.2f}pp R2={rec_cb["test_cycle_r2"]:.4f}',
-            flush=True,
-        )
-        '''
+        if cat_bool:
+            cb_started = time.perf_counter()
+            f_tr = extract_window_features(model_w, v_tr, b_tr, dummy_s_tr, device)
+            f_va = extract_window_features(model_w, v_va, b_va, dummy_s_va, device)
+            f_te = extract_window_features(model_w, v_te, b_te, dummy_s_te, device)
+            pred_cb, val_cb, best_cb = train_catboost_head(
+                f_tr, yw_tr, f_va, yw_va, f_te, seed, val_agg,
+            )
+            agg_cb = cycle_aggregate(meta_te, pred_cb)
+            rec_cb = _record(
+                'Voltage_CNN_CatBoost', 'voltage_only', 'None', run, seed,
+                [], [], val_cb, agg_cb['target'].to_numpy(), agg_cb['Predicted_SoH'].to_numpy(),
+                best_cb, 0.0, ffn_seconds + (time.perf_counter() - cb_started),
+            )
+            records.append(rec_cb)
+            print(
+                f'  CNN + CatBoost: RMSE={rec_cb["test_cycle_rmse_pct"]:.2f}% '
+                f'MAE={rec_cb["test_cycle_mae_pp"]:.2f}pp R2={rec_cb["test_cycle_r2"]:.4f}',
+                flush=True,
+            )
+
         pd.DataFrame(records).to_csv(partial_path, index=False)
 
         # ---------------------------------------------------------------------
-        for opt_name in ( args.optimizer,):
+        for opt_name in ( None,args.optimizer):
             opt_started = time.perf_counter()
             if opt_name is None:
 
@@ -422,21 +422,22 @@ def main():
                 opt_seconds + stats_ffn_sec,
             )
             records.append(rec_s)
-            '''
-            stats_cb_started = time.perf_counter()
-            sf_tr = extract_stats_features(model_s, s_tr_sel, device)
-            sf_va = extract_stats_features(model_s, s_va_sel, device)
-            sf_te = extract_stats_features(model_s, s_te_sel, device)
-            pred_scb, val_scb, best_scb = train_catboost_head(
-                sf_tr, yc_tr, sf_va, yc_va, sf_te, seed, val_agg=None,
-            )
-            rec_scb = _record(
-                f'{stats_base}_CatBoost', 'stats_only', opt_label, run, seed, selected, names,
-                val_scb, yc_te, pred_scb, best_scb, opt_seconds,
-                opt_seconds + stats_ffn_sec + (time.perf_counter() - stats_cb_started),
-            )
-            records.append(rec_scb)
-            '''
+            if cat_bool:
+
+                stats_cb_started = time.perf_counter()
+                sf_tr = extract_stats_features(model_s, s_tr_sel, device)
+                sf_va = extract_stats_features(model_s, s_va_sel, device)
+                sf_te = extract_stats_features(model_s, s_te_sel, device)
+                pred_scb, val_scb, best_scb = train_catboost_head(
+                    sf_tr, yc_tr, sf_va, yc_va, sf_te, seed, val_agg=None,
+                )
+                rec_scb = _record(
+                    f'{stats_base}_CatBoost', 'stats_only', opt_label, run, seed, selected, names,
+                    val_scb, yc_te, pred_scb, best_scb, opt_seconds,
+                    opt_seconds + stats_ffn_sec + (time.perf_counter() - stats_cb_started),
+                )
+                records.append(rec_scb)
+
             dual_started = time.perf_counter()
             ws_tr_sel = ws_tr[:, selected][:, None, :]
             ws_va_sel = ws_va[:, selected][:, None, :]
@@ -456,38 +457,38 @@ def main():
                 best_d, opt_seconds, opt_seconds + dual_ffn_sec,
             )
             records.append(rec_d)
-            '''
-            dual_cb_started = time.perf_counter()
-            df_tr = extract_window_features(model_d, v_tr, b_tr, ws_tr_sel, device)
-            df_va = extract_window_features(model_d, v_va, b_va, ws_va_sel, device)
-            df_te = extract_window_features(model_d, v_te, b_te, ws_te_sel, device)
-            pred_dcb, val_dcb, best_dcb = train_catboost_head(
-                df_tr, yw_tr, df_va, yw_va, df_te, seed, val_agg=val_agg,
-            )
-            agg_dcb = cycle_aggregate(meta_te, pred_dcb)
-            rec_dcb = _record(
-                f'{dual_base}_CatBoost', 'combined', opt_label, run, seed, selected, names,
-                val_dcb, agg_dcb['target'].to_numpy(), agg_dcb['Predicted_SoH'].to_numpy(),
-                best_dcb, opt_seconds, opt_seconds + dual_ffn_sec + (time.perf_counter() - dual_cb_started),
-            )
-            records.append(rec_dcb)
-            save_dir = os.path.join(out_dir, TEST_BATTERY, dual_base.replace('+', '_'), f'run{run}')
-            os.makedirs(save_dir, exist_ok=True)
-            agg_d.to_csv(os.path.join(save_dir, 'predictions_cycle_ffn.csv'), index=False)
-            agg_dcb.to_csv(os.path.join(save_dir, 'predictions_cycle_catboost.csv'), index=False)
-            print(
-                f'  opt={opt_label:4s} sel={len(selected):2d}/{n_stats} | '
-                f'StatsFFN={rec_s["test_cycle_rmse_pct"]:.2f}% StatsCB={rec_scb["test_cycle_rmse_pct"]:.2f}% | '
-                f'DualFFN={rec_d["test_cycle_rmse_pct"]:.2f}% DualCB={rec_dcb["test_cycle_rmse_pct"]:.2f}%',
-                flush=True,
-            )
-            '''
-            print(
-                f'  opt={opt_label:4s} sel={len(selected):2d}/{n_stats} | '
-                f'StatsFFN={rec_s["test_cycle_rmse_pct"]:.2f}%  | '
-                f'DualFFN={rec_d["test_cycle_rmse_pct"]:.2f}% ',
-                flush=True,
-            )
+            if cat_bool:
+                dual_cb_started = time.perf_counter()
+                df_tr = extract_window_features(model_d, v_tr, b_tr, ws_tr_sel, device)
+                df_va = extract_window_features(model_d, v_va, b_va, ws_va_sel, device)
+                df_te = extract_window_features(model_d, v_te, b_te, ws_te_sel, device)
+                pred_dcb, val_dcb, best_dcb = train_catboost_head(
+                    df_tr, yw_tr, df_va, yw_va, df_te, seed, val_agg=val_agg,
+                )
+                agg_dcb = cycle_aggregate(meta_te, pred_dcb)
+                rec_dcb = _record(
+                    f'{dual_base}_CatBoost', 'combined', opt_label, run, seed, selected, names,
+                    val_dcb, agg_dcb['target'].to_numpy(), agg_dcb['Predicted_SoH'].to_numpy(),
+                    best_dcb, opt_seconds, opt_seconds + dual_ffn_sec + (time.perf_counter() - dual_cb_started),
+                )
+                records.append(rec_dcb)
+                save_dir = os.path.join(out_dir, TEST_BATTERY, dual_base.replace('+', '_'), f'run{run}')
+                os.makedirs(save_dir, exist_ok=True)
+                agg_d.to_csv(os.path.join(save_dir, 'predictions_cycle_ffn.csv'), index=False)
+                agg_dcb.to_csv(os.path.join(save_dir, 'predictions_cycle_catboost.csv'), index=False)
+                print(
+                    f'  opt={opt_label:4s} sel={len(selected):2d}/{n_stats} | '
+                    f'StatsFFN={rec_s["test_cycle_rmse_pct"]:.2f}% StatsCB={rec_scb["test_cycle_rmse_pct"]:.2f}% | '
+                    f'DualFFN={rec_d["test_cycle_rmse_pct"]:.2f}% DualCB={rec_dcb["test_cycle_rmse_pct"]:.2f}%',
+                    flush=True,
+                )
+            if not cat_bool:
+                print(
+                    f'  opt={opt_label:4s} sel={len(selected):2d}/{n_stats} | '
+                    f'StatsFFN={rec_s["test_cycle_rmse_pct"]:.2f}%  | '
+                    f'DualFFN={rec_d["test_cycle_rmse_pct"]:.2f}% ',
+                    flush=True,
+                )
 
             pd.DataFrame(records).to_csv(partial_path, index=False)
 

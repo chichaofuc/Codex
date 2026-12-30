@@ -1,11 +1,11 @@
-"""Binary feature selection over the 57 statistical SOH features.
+"""Binary feature selection over the statistical SOH features.
 
 Each searcher keeps a continuous population in ``[0, 1]``. A coordinate at or
-above 0.5 is included. Fitness is Ridge (alpha=1) validation RMSE plus
+above 0.5 is included. Fitness is LightGBM validation RMSE plus
 ``0.00002`` times the number of selected features.
 """
 import numpy as np
-from sklearn.linear_model import Ridge
+from lightgbm import LGBMRegressor
 from sklearn.metrics import mean_squared_error
 from sklearn.preprocessing import StandardScaler
 
@@ -53,7 +53,17 @@ def select_features(name, x, y, seed, population=10, iterations=30,
         key = np.packbits(mask).tobytes()
         if key in fitness_cache:
             return fitness_cache[key]
-        estimator = Ridge(alpha=1.0).fit(x_fit[:, mask], y_fit)
+        estimator = LGBMRegressor(
+            n_estimators=100,
+            learning_rate=0.05,
+            num_leaves=15,
+            min_child_samples=5,
+            subsample=0.8,
+            colsample_bytree=0.8,
+            random_state=seed,
+            n_jobs=-1,
+            verbosity=-1,
+        ).fit(x_fit[:, mask], y_fit)
         rmse = np.sqrt(mean_squared_error(y_val, estimator.predict(x_val[:, mask])))
         fitness = float(rmse + 0.00002 * int(mask.sum()))
         fitness_cache[key] = fitness

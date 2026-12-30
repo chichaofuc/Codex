@@ -186,9 +186,9 @@ def read_oxford(
             ch = getattr(cyc_struct, charge_key)
             dc = getattr(cyc_struct, discharge_key)
 
-            v_ch = np.asarray(ch.v, dtype=float).reshape(-1)
-            q_ch_ah = np.asarray(ch.q, dtype=float).reshape(-1) / 1000.0  # mAh -> Ah
-            t_ch_s = _matlab_datenum_to_seconds(ch.t)
+            v_ch = np.asarray(ch.v, dtype=float).reshape(-1)[::5]
+            q_ch_ah = np.asarray(ch.q, dtype=float).reshape(-1)[::5] / 1000.0  # mAh -> Ah
+            t_ch_s = _matlab_datenum_to_seconds(ch.t)[::5]
 
             q_dc_ah = np.asarray(dc.q, dtype=float).reshape(-1) / 1000.0  # mAh -> Ah
             if len(v_ch) < 3 or len(q_dc_ah) < 2:
